@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"maunium.net/go/mautrix/id"
 
 	"github.com/HsiuCheYu/quietdm.nvim/internal/browserlogin"
+	"github.com/HsiuCheYu/quietdm.nvim/internal/config"
 )
 
 // loginTimeout bounds how long a person gets to log in in the browser.
@@ -85,7 +87,7 @@ func browserSource(ctx context.Context, u *ui) (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, loginTimeout)
 	defer cancel()
-	jar, err := browserlogin.Login(ctx, browserlogin.Options{})
+	jar, err := browserlogin.Login(ctx, browserlogin.Options{ProfileDir: filepath.Join(config.StateDir(), "browser")})
 	if err != nil {
 		return "", err
 	}

@@ -78,3 +78,30 @@ func countProfiles(es []os.DirEntry) int {
 	}
 	return n
 }
+
+// A configured profile directory must survive the run (that is what keeps the
+// user signed in) and must not be world-readable.
+func TestProfileDirIsKept(t *testing.T) {
+	bin, ok := Find()
+	if !ok {
+		t.Skip("no Chromium-family browser installed")
+	}
+	dir := t.TempDir() + "/profile"
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	_, err := Login(ctx, Options{
+		Browser: bin, Headless: true, URL: "about:blank", ProfileDir: dir,
+		Poll: 100 * time.Millisecond, Settle: time.Nanosecond,
+		Want: func(map[string]string) bool { return true },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := os.Stat(dir)
+	if err != nil {
+		t.Fatalf("profile dir was removed: %v", err)
+	}
+	if st.Mode().Perm()&0o077 != 0 {
+		t.Errorf("profile dir is accessible to others: %v", st.Mode().Perm())
+	}
+}

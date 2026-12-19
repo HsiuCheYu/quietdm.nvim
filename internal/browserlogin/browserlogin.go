@@ -38,6 +38,11 @@ type Options struct {
 	Browser string
 	// Headless runs without a window; only meaningful for tests.
 	Headless bool
+	// ProfileDir keeps the browser profile between runs, so after the first
+	// login the window opens already signed in and finishes by itself. Empty
+	// means a throwaway profile that is deleted afterwards. The directory
+	// holds the Instagram session, so it is created 0700.
+	ProfileDir string
 	// URL overrides LoginURL.
 	URL string
 	// Poll is how often cookies are checked (default 1s).
@@ -106,11 +111,16 @@ func Login(ctx context.Context, opts Options) (map[string]string, error) {
 		opts.Want = func(jar map[string]string) bool { return jar["sessionid"] != "" }
 	}
 
-	profile, err := os.MkdirTemp("", "quietdm-login-")
-	if err != nil {
+	profile := opts.ProfileDir
+	if profile == "" {
+		var err error
+		if profile, err = os.MkdirTemp("", "quietdm-login-"); err != nil {
+			return nil, err
+		}
+		defer os.RemoveAll(profile)
+	} else if err := os.MkdirAll(profile, 0o700); err != nil {
 		return nil, err
 	}
-	defer os.RemoveAll(profile)
 
 	childRead, toChild, err := os.Pipe() // parent writes, browser reads (fd 3)
 	if err != nil {
