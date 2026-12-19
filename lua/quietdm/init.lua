@@ -35,6 +35,10 @@ local function refresh_notifier()
   local n = notifier()
   if n then
     pcall(n.update, n, state.total_unread())
+    -- The token only means something if the statusline shows the new value.
+    vim.schedule(function()
+      pcall(vim.cmd, 'redrawstatus')
+    end)
   end
 end
 
