@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 	"maunium.net/go/mautrix/id"
@@ -76,6 +77,11 @@ func ensureBridgeRegistration(ctx context.Context, dir, homeserverURL string, ou
 		return fmt.Errorf("stat %s: %w", regPath, err)
 	}
 	hsPath := filepath.Join(dir, "data", "synapse", "homeserver.yaml")
+	if data, err := os.ReadFile(hsPath); err == nil && strings.Contains(string(data), "/appservices/registration.yaml") {
+		// Synapse already reads it; restarting would drop the running
+		// daemon's connection for nothing.
+		return nil
+	}
 	err := PatchYAMLFile(hsPath, func(root *yaml.Node) error {
 		return SetPath(root, StrList("/appservices/registration.yaml"), "app_service_config_files")
 	})
