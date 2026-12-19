@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"maunium.net/go/mautrix"
 	"maunium.net/go/mautrix/event"
@@ -91,6 +92,8 @@ func runBridgeLogin(ctx context.Context, cli *mautrix.Client, roomID id.RoomID, 
 	scanner := bufio.NewScanner(stdin)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	sent := false
+	awaiting := false
+	var awaitUntil time.Time
 	for {
 		if u.tty {
 			fmt.Fprintf(u.out, "  %s", u.dim("… 等 bridge 回覆"))
@@ -105,23 +108,43 @@ func runBridgeLogin(ctx context.Context, cli *mautrix.Client, roomID id.RoomID, 
 		since = resp.NextBatch
 
 		room, ok := resp.Rooms.Join[roomID]
-		if !ok || len(room.Timeline.Events) == 0 {
-			if u.tty {
-				fmt.Fprint(u.out, "\r\x1b[2K")
-			}
-			continue // long-poll timeout, nothing new yet
-		}
+		quiet := !ok || len(room.Timeline.Events) == 0
 		if u.tty {
 			fmt.Fprint(u.out, "\r\x1b[2K")
 		}
-		for _, evt := range room.Timeline.Events {
-			if evt.Sender != botID || evt.Type != event.EventMessage {
-				continue
+		// Right after sending the cookie the bridge needs a moment, and may
+		// answer in several messages; keep waiting instead of asking for
+		// another Enter, until it succeeds, fails, or goes quiet for too long.
+		if quiet {
+			if !awaiting || time.Now().Before(awaitUntil) {
+				continue // long-poll timeout, nothing new yet
 			}
-			if content := evt.Content.AsMessage(); content != nil {
-				printBotMessage(u, content.Body)
+			u.warn2("bridge 太久沒回應；可以再貼一次，或照 Ctrl-C 結束。")
+		} else {
+			outcome := loginPending
+			for _, evt := range room.Timeline.Events {
+				if evt.Sender != botID || evt.Type != event.EventMessage {
+					continue
+				}
+				if content := evt.Content.AsMessage(); content != nil {
+					printBotMessage(u, content.Body)
+					if o := loginOutcome(content.Body); o != loginPending {
+						outcome = o
+					}
+				}
+			}
+			if awaiting {
+				switch outcome {
+				case loginOK:
+					fmt.Fprintln(u.out)
+					u.done("登入成功。接下來 bridge 會自己把 IG 對話一個一個變成房間。")
+					return nil
+				case loginPending:
+					continue
+				}
 			}
 		}
+		awaiting = false
 
 		line, ok := readLoginInput(u, scanner)
 		for {
@@ -161,6 +184,7 @@ func runBridgeLogin(ctx context.Context, cli *mautrix.Client, roomID id.RoomID, 
 					return fmt.Errorf("send reply: %w", err)
 				}
 				sent, submitted = true, true
+				awaiting, awaitUntil = true, time.Now().Add(90*time.Second)
 				u.done("已送出，等 bridge 回覆")
 			}
 			if submitted {
@@ -239,4 +263,27 @@ func aliasSkeleton(ctx context.Context, cli *mautrix.Client, botID id.UserID) ma
 		}
 	}
 	return aliases
+}
+
+type loginResult int
+
+const (
+	loginPending loginResult = iota
+	loginOK
+	loginFailed
+)
+
+// loginOutcome is a best-effort read of the bridge's reply, used only to
+// decide whether to stop waiting for more messages. Anything it does not
+// recognise counts as "still going", so a reworded bridge degrades to
+// waiting for the timeout rather than to a wrong answer.
+func loginOutcome(body string) loginResult {
+	lower := strings.ToLower(body)
+	switch {
+	case strings.Contains(lower, "logged in as"):
+		return loginOK
+	case strings.Contains(lower, "failed"), strings.Contains(lower, "error"), strings.Contains(lower, "invalid"):
+		return loginFailed
+	}
+	return loginPending
 }

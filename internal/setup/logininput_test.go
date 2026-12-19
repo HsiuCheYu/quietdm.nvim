@@ -74,3 +74,18 @@ func TestReadLoginInputJoinsContinuations(t *testing.T) {
 		t.Fatalf("second line %q", next)
 	}
 }
+
+func TestLoginOutcome(t *testing.T) {
+	cases := map[string]loginResult{
+		"Logged in as Someone (123)":                       loginOK,
+		"Failed to parse input as JSON: invalid character": loginFailed,
+		"Login failed: checkpoint required":                loginFailed,
+		"Enter a JSON object with your cookies":            loginPending,
+		"State update for Someone: `CONNECTED`":            loginPending,
+	}
+	for in, want := range cases {
+		if got := loginOutcome(in); got != want {
+			t.Errorf("%q: got %v want %v", in, got, want)
+		}
+	}
+}
