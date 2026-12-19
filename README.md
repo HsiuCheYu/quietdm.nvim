@@ -68,6 +68,10 @@ Homeserver 與 bridge 由使用者自架，訊息不經過第三方服務。
 啟動 daemon（找 `daemon.cmd`、plugin 目錄裡的 `quietdmd`、`$PATH`，依序）；
 不想要可設 `daemon = { autostart = false }`。
 
+第一次 `:QuietdmStart`（還沒有 config.toml）會先詢問是否現在自架 Matrix 與 Instagram bridge（需要 Docker）。
+答應後在 nvim 內顯示進度，登入 Instagram 時把 cURL 複製到剪貼簿再選「貼上」，完成後自動連線，
+全程不用開終端機。
+
 daemon 有三條路，挑一條：
 
 ```sh

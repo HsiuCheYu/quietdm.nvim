@@ -20,6 +20,8 @@ local forbidden = {
 -- fills a nofile scratch buffer, which invariant I1 explicitly permits.
 local exempt = {
   ['init.lua'] = { nvim_buf_set_lines = true },
+  -- First-run setup reports progress to a user who just asked for it.
+  ['setup.lua'] = { ['vim.notify'] = true },
 }
 
 local function sources()
