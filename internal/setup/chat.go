@@ -115,6 +115,11 @@ func runBridgeLogin(ctx context.Context, cli *mautrix.Client, roomID id.RoomID, 
 			fmt.Fprintln(stdout, "結束等待 bridge 回覆；接下來 bridge 會自己把 IG 對話一個一個變成房間。")
 			return nil
 		}
+		// Outside the management room the bridge only reads login input that
+		// carries the command prefix; inside it the prefix is harmless.
+		if !strings.HasPrefix(line, "!ig ") {
+			line = "!ig " + line
+		}
 		if _, err := cli.SendText(ctx, roomID, line); err != nil {
 			return fmt.Errorf("send reply: %w", err)
 		}
