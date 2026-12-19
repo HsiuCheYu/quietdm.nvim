@@ -24,11 +24,26 @@ func findOrCreateBridgeDM(ctx context.Context, cli *mautrix.Client, botID id.Use
 		return "", fmt.Errorf("list joined rooms: %w", err)
 	}
 	for _, roomID := range joined.JoinedRooms {
-		members, err := cli.JoinedMembers(ctx, roomID)
+		// Members (unlike JoinedMembers) also lists invitees. A previous run
+		// may have invited the bot while the bridge was still down; treating
+		// that room as absent made every re-run open another DM, and only
+		// one of them ends up as the bridge's management room.
+		members, err := cli.Members(ctx, roomID)
 		if err != nil {
 			continue
 		}
-		if _, hasBot := members.Joined[botID]; hasBot && len(members.Joined) == 2 {
+		total, hasBot := 0, false
+		for _, evt := range members.Chunk {
+			m := evt.Content.AsMember()
+			if m.Membership != event.MembershipJoin && m.Membership != event.MembershipInvite {
+				continue
+			}
+			total++
+			if evt.GetStateKey() == string(botID) {
+				hasBot = true
+			}
+		}
+		if hasBot && total == 2 {
 			return roomID, nil
 		}
 	}
