@@ -114,7 +114,7 @@ mautrix 的容器是**分三次**跑起來的：第一次產生設定檔就結�
 束，第三次才真的執行。這是它 `docker-run.sh` 的設計，不是壞掉。
 
 ```sh
-docker compose up bridge      # 第一次：產生 data/bridge/config.yaml 後結束
+docker compose run --rm --no-deps bridge      # 第一次：產生 data/bridge/config.yaml 後結束
 ```
 
 編輯 `data/bridge/config.yaml`：
@@ -145,7 +145,7 @@ encryption:
 `encryption` 那三行要打開。quietdm 這端預設就是加密的，兩邊都開才對得起來。
 
 ```sh
-docker compose up bridge      # 第二次：產生 data/bridge/registration.yaml 後結束
+docker compose run --rm --no-deps bridge      # 第二次：產生 data/bridge/registration.yaml 後結束
 docker compose restart synapse   # 讓 Synapse 讀到註冊檔
 docker compose up -d bridge      # 第三次：真的跑起來
 ```

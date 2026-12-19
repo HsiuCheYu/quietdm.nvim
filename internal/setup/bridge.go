@@ -18,7 +18,7 @@ import (
 func ensureBridgeConfig(ctx context.Context, dir, serverName string, adminMXID id.UserID, out, errOut io.Writer) error {
 	cfgPath := filepath.Join(dir, "data", "bridge", "config.yaml")
 	if _, err := os.Stat(cfgPath); os.IsNotExist(err) {
-		if err := dockerCompose(ctx, dir, out, errOut, "up", "bridge"); err != nil {
+		if err := dockerCompose(ctx, dir, out, errOut, "run", "--rm", "--no-deps", "bridge"); err != nil {
 			return fmt.Errorf("generate bridge config: %w", err)
 		}
 	} else if err != nil {
@@ -57,7 +57,7 @@ func ensureBridgeConfig(ctx context.Context, dir, serverName string, adminMXID i
 func ensureBridgeRegistration(ctx context.Context, dir, homeserverURL string, out, errOut io.Writer) error {
 	regPath := filepath.Join(dir, "data", "bridge", "registration.yaml")
 	if _, err := os.Stat(regPath); os.IsNotExist(err) {
-		if err := dockerCompose(ctx, dir, out, errOut, "up", "bridge"); err != nil {
+		if err := dockerCompose(ctx, dir, out, errOut, "run", "--rm", "--no-deps", "bridge"); err != nil {
 			return fmt.Errorf("generate bridge registration: %w", err)
 		}
 	} else if err != nil {
