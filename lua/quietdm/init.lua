@@ -12,6 +12,7 @@ local ipc = require('quietdm.ipc')
 local level = require('quietdm.level')
 local log = require('quietdm.log')
 local registry = require('quietdm.registry')
+local setup_flow = require('quietdm.setup')
 local state = require('quietdm.state')
 local title = require('quietdm.title')
 
@@ -166,9 +167,23 @@ function M.start()
   ipc.reset_handlers()
   install_handlers()
   local sock = config.socket_path(M.config)
-  -- Bring the daemon up if nothing answers; ipc retries until it does.
-  daemon.ensure(M.config, sock)
-  ipc.start(sock)
+  local function connect()
+    -- Bring the daemon up if nothing answers; ipc retries until it does.
+    daemon.ensure(M.config, sock)
+    ipc.start(sock)
+  end
+  -- First run: set everything up (asks first), then connect. A custom socket
+  -- or an opted-out autostart means the user manages the daemon themselves.
+  if M.config.daemon.autostart ~= false and not setup_flow.is_done() then
+    started = false
+    setup_flow.run(M.config, function(ok)
+      if ok then
+        M.start()
+      end
+    end)
+    return
+  end
+  connect()
 end
 
 ---Disconnect and clear the screen.
