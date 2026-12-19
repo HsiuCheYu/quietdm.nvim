@@ -54,6 +54,10 @@ M.defaults = {
   -- hit without thinking, and only they know which one that is.
   panic_key = nil,
 
+  -- :QuietdmStart brings the daemon up itself when nothing answers on the
+  -- socket. cmd: path to quietdmd (nil: the plugin checkout, then $PATH).
+  daemon = { autostart = true, cmd = nil, args = {} },
+
   -- How many messages per room the frontend keeps in memory.
   history = 50,
 }

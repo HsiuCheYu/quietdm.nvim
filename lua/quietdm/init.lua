@@ -5,6 +5,7 @@
 -- this project is willing to ship (docs/design/04-plugin-api.md section 1).
 
 local config = require('quietdm.config')
+local daemon = require('quietdm.daemon')
 local ctx_mod = require('quietdm.ctx')
 local guard = require('quietdm.guard')
 local ipc = require('quietdm.ipc')
@@ -160,7 +161,10 @@ function M.start()
   started = true
   ipc.reset_handlers()
   install_handlers()
-  ipc.start(config.socket_path(M.config))
+  local sock = config.socket_path(M.config)
+  -- Bring the daemon up if nothing answers; ipc retries until it does.
+  daemon.ensure(M.config, sock)
+  ipc.start(sock)
 end
 
 ---Disconnect and clear the screen.
