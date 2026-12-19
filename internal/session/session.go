@@ -214,13 +214,11 @@ func (s *Session) Send(ctx context.Context, roomID, body string) (string, error)
 	return s.tr.Send(ctx, roomID, body)
 }
 
-// MarkRead advances the read marker and tells every frontend about the new
+// MarkRead advances the local read marker only: no receipt is ever sent to
+// the homeserver, so the other side never sees the message as read. It tells every frontend about the new
 // unread count.
 func (s *Session) MarkRead(ctx context.Context, roomID, eventID string) error {
 	if err := s.st.SetReadMarker(ctx, roomID, eventID); err != nil {
-		return err
-	}
-	if err := s.tr.MarkRead(ctx, roomID, eventID); err != nil {
 		return err
 	}
 	if b := s.broadcaster(); b != nil {

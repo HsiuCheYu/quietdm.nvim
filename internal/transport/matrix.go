@@ -294,18 +294,6 @@ func (m *Matrix) Send(ctx context.Context, roomID, body string) (string, error) 
 	return string(resp.EventID), nil
 }
 
-// MarkRead advances the read receipt on the homeserver, so the conversation
-// looks the same from the other side as it would from a phone.
-func (m *Matrix) MarkRead(ctx context.Context, roomID, eventID string) error {
-	if eventID == "" {
-		return nil
-	}
-	if err := m.cli.MarkRead(ctx, id.RoomID(roomID), id.EventID(eventID)); err != nil {
-		return fmt.Errorf("matrix: mark read: %w", err)
-	}
-	return nil
-}
-
 // Rooms lists the joined conversations. An unreachable homeserver is not an
 // error here: the daemon starts anyway, and a room the user actually talks in
 // arrives with its first message. Failing instead would take the whole daemon

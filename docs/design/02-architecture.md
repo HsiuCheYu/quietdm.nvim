@@ -78,9 +78,6 @@ type Transport interface {
     // Send delivers a message to a room and returns the assigned event ID.
     Send(ctx context.Context, roomID, body string) (string, error)
 
-    // MarkRead advances the read receipt for a room.
-    MarkRead(ctx context.Context, roomID, eventID string) error
-
     // Rooms lists the conversations currently available.
     Rooms(ctx context.Context) ([]Room, error)
 
