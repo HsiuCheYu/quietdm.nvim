@@ -106,7 +106,7 @@ func Run(ctx context.Context, opts Options) error {
 	}); err != nil {
 		return err
 	}
-	if err := u.step("產生 bridge 註冊檔並重啟 Synapse", func(w io.Writer) error {
+	if err := u.step("確認 bridge 註冊檔", func(w io.Writer) error {
 		return ensureBridgeRegistration(ctx, opts.DockerDir, homeserverURL, w, w)
 	}); err != nil {
 		return err
