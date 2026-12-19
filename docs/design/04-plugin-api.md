@@ -12,6 +12,7 @@ require('quietdm').setup {
     glance_delay   = 500,    -- CursorHold 延遲（ms），應與 'updatetime' 一致
     glance_timeout = 4000,   -- L1 自動消失（ms）
     idle_downgrade = 60000,  -- 無操作多久自動降回 L0（ms）
+    glance_on_arrival = false, -- 選擇性放寬 I5：新訊息到達就 L1 一瞥（預設關閉）
   },
 
   -- 呈現與輸入的實作選擇

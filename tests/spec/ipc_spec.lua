@@ -134,6 +134,51 @@ return {
     d.close()
   end,
 
+  ['glance_on_arrival is opt-in and never fires for the user\'s own messages'] = function()
+    local level = require('quietdm.level')
+    local real = level.glance
+    local calls = 0
+    level.glance = function() calls = calls + 1 end
+
+    local function run(opts)
+      local d = fake_daemon()
+      quietdm.stop()
+      quietdm.setup(vim.tbl_extend('force', { socket = d.path }, opts))
+      quietdm.start()
+      local hello = d.next('hello')
+      d.push({ t = 'ready', id = hello.id, proto = 1, daemon = 'fake/1', connected = true })
+      T.truthy(wait_for(function() return ipc.connected() end))
+      calls = 0
+      local function msg(event, own)
+        d.push({
+          t = 'message', room = '!r:localhost', event = event, sender = '@mia:localhost',
+          display = 'm.chen', body = 'hi', ts = 100, own = own, kind = 'text',
+        })
+        vim.wait(150)
+      end
+      msg('$a', false)
+      local from_other = calls
+      msg('$b', true)
+      local after_own = calls
+      quietdm.stop()
+      d.close()
+      return from_other, after_own
+    end
+
+    local ok, err = pcall(function()
+      local o1, o2 = run({})
+      T.eq(o1, 0, 'off by default: arrival draws nothing (invariant I5)')
+      T.eq(o2, 0)
+      local on1, on2 = run({ level = { glance_on_arrival = true } })
+      T.eq(on1, 1, 'opted in: a message from someone else glances')
+      T.eq(on2, 1, 'opted in: the user\'s own message does not')
+    end)
+    level.glance = real
+    if not ok then
+      error(err, 0)
+    end
+  end,
+
   ['a reply travels as a send command'] = function()
     local d = fake_daemon()
     handshake(d)

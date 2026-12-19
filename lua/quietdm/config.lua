@@ -18,6 +18,12 @@ M.defaults = {
     glance_timeout = 4000, -- L1 disappears on its own after this
     idle_downgrade = 60000, -- back to L0 after this long without input
     hint_timeout = 3000, -- how long the failed-send hint stays on screen
+    -- Off by default, and deliberately so: invariant I5 says a message
+    -- arriving must never draw anything. Turning this on makes a new message
+    -- glance at once (in normal mode, through the same guard and renderer)
+    -- instead of waiting for the next CursorHold, which fires only once per
+    -- pause and so never sees a message that arrives while the cursor rests.
+    glance_on_arrival = false,
   },
 
   -- Which implementation draws each level, and how replies are typed.

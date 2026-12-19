@@ -93,6 +93,15 @@ local function install_handlers()
       -- Arrival changes a counter and nothing else. No draw, no sound, no
       -- window: only the notifier token moves.
       refresh_notifier()
+      -- Opt-in only (see config.level.glance_on_arrival): the one place this
+      -- plugin lets an arrival lead to drawing, and only in normal mode.
+      if M.config.level.glance_on_arrival and not msg.own then
+        vim.schedule(function()
+          if vim.api.nvim_get_mode().mode == 'n' then
+            level.glance()
+          end
+        end)
+      end
     end
   end)
 
