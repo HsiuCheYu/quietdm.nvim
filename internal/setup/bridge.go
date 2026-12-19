@@ -32,6 +32,13 @@ func ensureBridgeConfig(ctx context.Context, dir, serverName string, adminMXID i
 		if err := SetPath(root, Str(serverName), "homeserver", "domain"); err != nil {
 			return err
 		}
+		// The default is postgres with an empty URI, which the bridge rejects.
+		if err := SetPath(root, Str("sqlite3-fk-wal"), "database", "type"); err != nil {
+			return err
+		}
+		if err := SetPath(root, Str("file:/data/mautrix-instagram.db?_txlock=immediate"), "database", "uri"); err != nil {
+			return err
+		}
 		if err := SetPath(root, Str("0.0.0.0"), "appservice", "hostname"); err != nil {
 			return err
 		}
