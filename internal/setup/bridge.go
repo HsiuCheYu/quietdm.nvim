@@ -63,6 +63,13 @@ func ensureBridgeRegistration(ctx context.Context, dir, homeserverURL string, ou
 	} else if err != nil {
 		return fmt.Errorf("stat %s: %w", regPath, err)
 	}
+	hsPath := filepath.Join(dir, "data", "synapse", "homeserver.yaml")
+	err := PatchYAMLFile(hsPath, func(root *yaml.Node) error {
+		return SetPath(root, StrList("/appservices/registration.yaml"), "app_service_config_files")
+	})
+	if err != nil {
+		return fmt.Errorf("patch %s: %w", hsPath, err)
+	}
 	if err := dockerCompose(ctx, dir, out, errOut, "restart", "synapse"); err != nil {
 		return err
 	}

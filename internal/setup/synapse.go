@@ -125,8 +125,13 @@ func ensureSynapseConfig(ctx context.Context, dir, serverName, dbPassword string
 		if err := SetPath(root, args, "database", "args"); err != nil {
 			return err
 		}
-		if err := SetPath(root, StrList("/appservices/registration.yaml"), "app_service_config_files"); err != nil {
-			return err
+		// Synapse refuses to start when a listed appservice file is missing,
+		// and the bridge only writes it later; ensureBridgeRegistration wires
+		// it in once it exists.
+		if _, err := os.Stat(filepath.Join(dir, "data", "bridge", "registration.yaml")); err == nil {
+			if err := SetPath(root, StrList("/appservices/registration.yaml"), "app_service_config_files"); err != nil {
+				return err
+			}
 		}
 		return SetPath(root, Bool(false), "enable_registration")
 	})
