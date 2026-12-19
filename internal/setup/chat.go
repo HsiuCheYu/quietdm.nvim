@@ -58,7 +58,8 @@ func findOrCreateBridgeDM(ctx context.Context, cli *mautrix.Client, botID id.Use
 	return resp.RoomID, nil
 }
 
-// runBridgeLogin sends "!ig login" (the prefix is needed outside the
+// runBridgeLogin sends "!ig login instagram" (the cookie flow; the bare
+// command only answers with a menu of flows, and the prefix is needed outside the
 // management room and accepted inside it) to the bridge bot and then relays: whatever
 // the bot says is printed verbatim (no keyword matching — the bridge's own
 // prompt wording, currently asking for an IG cookie, is free to change), and
@@ -69,7 +70,7 @@ func findOrCreateBridgeDM(ctx context.Context, cli *mautrix.Client, botID id.Use
 // parsing the bot's replies, so it keeps working if the bridge's own
 // conversation shape changes — or when ctx is cancelled (Ctrl-C).
 func runBridgeLogin(ctx context.Context, cli *mautrix.Client, roomID id.RoomID, botID id.UserID, stdout io.Writer, stdin io.Reader) error {
-	if _, err := cli.SendText(ctx, roomID, "!ig login"); err != nil {
+	if _, err := cli.SendText(ctx, roomID, "!ig login instagram"); err != nil {
 		return fmt.Errorf("send login: %w", err)
 	}
 	fmt.Fprintln(stdout, "已經跟 bridge bot 說了 login，等它回覆…")
