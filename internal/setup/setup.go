@@ -32,8 +32,9 @@ type Options struct {
 	// JSON makes the wizard print one JSON event per line instead of
 	// human-readable text, and never prompt on the terminal.
 	JSON bool
-	// Paste forces the paste-a-cookie login even when a browser is found.
-	Paste bool
+	// Browser opts in to logging in through a browser window. Off by
+	// default: the paste-a-cURL login is the supported path.
+	Browser bool
 
 	Stdout io.Writer
 	Stderr io.Writer
@@ -246,7 +247,7 @@ func printSummary(u *ui, opts Options, configPath string, aliasCount int) {
 func bridgeLogin(ctx context.Context, cli *mautrix.Client, roomID id.RoomID, botID id.UserID, u *ui, opts Options) error {
 	_, haveBrowser := browserlogin.Find()
 	switch {
-	case !opts.Paste && haveBrowser:
+	case opts.Browser && haveBrowser:
 		return loginWith(ctx, cli, roomID, botID, u, browserSource)
 	case opts.JSON:
 		return loginWith(ctx, cli, roomID, botID, u, stdinSource(opts.Stdin))

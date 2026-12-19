@@ -23,7 +23,7 @@ func runSetup(args []string) error {
 	tokenPath := fs.String("token-file", "", "path to write the daemon's access token to")
 	serverName := fs.String("server-name", "quietdm.local", "Synapse server name (the domain part of every MXID; arbitrary, since this homeserver never federates)")
 	asJSON := fs.Bool("json", false, "print one JSON event per line (for the nvim plugin) instead of text")
-	paste := fs.Bool("paste", false, "log into Instagram by pasting a cookie instead of opening a browser")
+	browser := fs.Bool("browser", false, "log into Instagram in a browser window instead of pasting a cURL command (experimental)")
 	force := fs.Bool("force", false, "overwrite an existing config.toml instead of writing a .generated sidecar")
 	fs.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: quietdmd setup [flags]")
@@ -47,7 +47,7 @@ func runSetup(args []string) error {
 		TokenPath:  *tokenPath,
 		Force:      *force,
 		JSON:       *asJSON,
-		Paste:      *paste,
+		Browser:    *browser,
 	}
 	err := setup.Run(ctx, opts)
 	if *asJSON {
