@@ -16,6 +16,10 @@ M.defaults = {
     default = 'L0',
     glance_delay = 500, -- CursorHold delay (ms); should match 'updatetime'
     glance_timeout = 4000, -- L1 disappears on its own after this
+    -- Cursor movement does not hide L1 until it has been up this long (ms).
+    -- 0 keeps the strict behaviour: it disappears the moment the cursor
+    -- moves, as blame text does. Typing and panic always hide it at once.
+    glance_sticky = 0,
     idle_downgrade = 60000, -- back to L0 after this long without input
     hint_timeout = 3000, -- how long the failed-send hint stays on screen
     -- Off by default, and deliberately so: invariant I5 says a message
