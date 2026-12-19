@@ -23,6 +23,30 @@ M.config = nil
 local ctx
 local group
 local started = false
+local start_report -- timer for the one report that follows :QuietdmStart
+
+local function cancel_report()
+  if start_report then
+    start_report:stop()
+    start_report:close()
+    start_report = nil
+  end
+end
+
+---The user just asked to start: tell them once how it went, and then be
+---quiet again. Later disconnects never come through here.
+local function report_start()
+  cancel_report()
+  start_report = (vim.uv or vim.loop).new_timer()
+  start_report:start(20000, 0, function()
+    cancel_report()
+    vim.schedule(function()
+      if started and not ipc.connected() then
+        setup_flow.notify('連不上 daemon（細節見 :QuietdmDebug）', vim.log.levels.WARN)
+      end
+    end)
+  end)
+end
 
 local function notifier()
   return registry.notifiers[M.config and M.config.notifier or '']
@@ -65,6 +89,14 @@ end
 local function install_handlers()
   ipc.on('ready', function(ev)
     log.debug('daemon ready, connected=' .. tostring(ev.connected))
+    if start_report then
+      cancel_report()
+      if ev.connected then
+        setup_flow.notify('已啟動並連上 Matrix，等待訊息')
+      else
+        setup_flow.notify('daemon 已啟動，但還連不上 homeserver（檢查 docker 容器是否在跑）', vim.log.levels.WARN)
+      end
+    end
     -- Rebuild state from scratch: the frontend keeps nothing across a
     -- reconnect, the daemon is the source of truth.
     state.reset()
@@ -169,6 +201,7 @@ function M.start()
   local sock = config.socket_path(M.config)
   local function connect()
     -- Bring the daemon up if nothing answers; ipc retries until it does.
+    report_start()
     daemon.ensure(M.config, sock)
     ipc.start(sock)
   end
@@ -189,6 +222,7 @@ end
 ---Disconnect and clear the screen.
 function M.stop()
   started = false
+  cancel_report()
   ipc.stop()
   title.restore()
   clear_all()

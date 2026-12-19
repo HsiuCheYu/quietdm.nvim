@@ -21,6 +21,9 @@ local function notify(msg, level)
   vim.notify('quietdm: ' .. msg, level or vim.log.levels.INFO)
 end
 
+---Say something to the user. For answers to a :QuietdmStart they just typed.
+M.notify = notify
+
 ---Where quietdmd setup writes config.toml (mirrors internal/config).
 ---@return string
 function M.config_path()
