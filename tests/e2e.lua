@@ -15,7 +15,7 @@ local function check(cond, msg)
   end
 end
 
-quietdm.setup({ socket = vim.env.QUIETDM_SOCK })
+quietdm.setup({ socket = vim.env.QUIETDM_SOCK, daemon = { autostart = false } })
 quietdm.start()
 check(vim.wait(5000, function() return quietdm.connected() end, 20), 'never connected to the daemon')
 check(quietdm.token() == '✓', 'the statusline token should start quiet')

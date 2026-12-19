@@ -35,6 +35,10 @@ M.defaults = {
   composer = 'cmdline',
   notifier = 'statusline',
 
+  -- Also show the unread count in the terminal window title ("init.lua (2)"),
+  -- so it is visible when Neovim is not the focused window.
+  terminal_title = false,
+
   -- Presentation rules.
   display = {
     max_width = 60, -- display cells, not characters
@@ -53,6 +57,10 @@ M.defaults = {
   -- The panic key is deliberately unbound: it has to be a key the user can
   -- hit without thinking, and only they know which one that is.
   panic_key = nil,
+
+  -- :QuietdmStart brings the daemon up itself when nothing answers on the
+  -- socket. cmd: path to quietdmd (nil: the plugin checkout, then $PATH).
+  daemon = { autostart = true, cmd = nil, args = {} },
 
   -- How many messages per room the frontend keeps in memory.
   history = 50,

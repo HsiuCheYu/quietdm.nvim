@@ -46,13 +46,14 @@ Homeserver 與 bridge 由使用者自架，訊息不經過第三方服務。
 
 ## 安裝
 
-需要 Neovim 0.9+ 與 Go 1.25+（只有 daemon 需要 Go）。
+需要 Neovim 0.9+ 與 Go 1.27+（只有 daemon 需要 Go）。
 
 前端用任何 plugin manager 裝這個 repo，例如 lazy.nvim：
 
 ```lua
 {
   'HsiuCheYu/quietdm.nvim',
+  build = 'make build', -- 安裝／更新時編出 quietdmd，:QuietdmStart 會自動找到它
   config = function()
     require('quietdm').setup {
       -- panic 鍵預設不綁，請自己挑一個順手又不衝突的
@@ -63,7 +64,9 @@ Homeserver 與 bridge 由使用者自架，訊息不經過第三方服務。
 ```
 
 `setup()` 不會連線，也不會自動啟動 daemon——一個外掛在你不知情時建立網路連線，
-是不能接受的行為。
+是不能接受的行為。你執行 `:QuietdmStart` 時，若 socket 沒有人應答，plugin 會自己在背景
+啟動 daemon（找 `daemon.cmd`、plugin 目錄裡的 `quietdmd`、`$PATH`，依序）；
+不想要可設 `daemon = { autostart = false }`。
 
 daemon 有三條路，挑一條：
 
@@ -163,6 +166,7 @@ history_capacity = 500       # 每個對話保留幾則
 | `:QuietdmReply` | 開啟 composer |
 | `:QuietdmSilence [分鐘]` | 手動靜默（開會、螢幕分享前用） |
 | `:QuietdmPanic` | 清空並靜默 |
+| `:QuietdmCount` | 在游標行用提示樣式短暫顯示待讀數（不標已讀） |
 | `:QuietdmDebug` | 在 scratch buffer 顯示 IPC 記錄 |
 
 statusline 的暗號要自己插進去，外掛不會接管你的 statusline：

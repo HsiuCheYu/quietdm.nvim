@@ -65,7 +65,7 @@ end
 
 local function handshake(d)
   quietdm.stop()
-  quietdm.setup({ socket = d.path })
+  quietdm.setup({ socket = d.path, daemon = { autostart = false } })
   quietdm.start()
   local hello = d.next('hello')
   T.truthy(hello, 'the client greets first')
@@ -77,7 +77,7 @@ end
 return {
   ['a missing daemon fails silently'] = function()
     quietdm.stop()
-    quietdm.setup({ socket = '/tmp/quietdm-does-not-exist.sock' })
+    quietdm.setup({ socket = '/tmp/quietdm-does-not-exist.sock', daemon = { autostart = false } })
     quietdm.start()
     vim.wait(200)
     T.falsy(ipc.connected(), 'no connection, and no error on screen')
@@ -143,7 +143,7 @@ return {
     local function run(opts)
       local d = fake_daemon()
       quietdm.stop()
-      quietdm.setup(vim.tbl_extend('force', { socket = d.path }, opts))
+      quietdm.setup(vim.tbl_extend('force', { socket = d.path, daemon = { autostart = false } }, opts))
       quietdm.start()
       local hello = d.next('hello')
       d.push({ t = 'ready', id = hello.id, proto = 1, daemon = 'fake/1', connected = true })

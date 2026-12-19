@@ -5,6 +5,7 @@
 -- this project is willing to ship (docs/design/04-plugin-api.md section 1).
 
 local config = require('quietdm.config')
+local daemon = require('quietdm.daemon')
 local ctx_mod = require('quietdm.ctx')
 local guard = require('quietdm.guard')
 local ipc = require('quietdm.ipc')
@@ -12,6 +13,7 @@ local level = require('quietdm.level')
 local log = require('quietdm.log')
 local registry = require('quietdm.registry')
 local state = require('quietdm.state')
+local title = require('quietdm.title')
 
 local M = {}
 
@@ -32,6 +34,9 @@ end
 ---Push the current unread total to the notifier. This is the only thing that
 ---happens when a message arrives (invariant I5).
 local function refresh_notifier()
+  if M.config then
+    pcall(title.update, M.config.terminal_title, state.total_unread())
+  end
   local n = notifier()
   if n then
     pcall(n.update, n, state.total_unread())
@@ -160,13 +165,17 @@ function M.start()
   started = true
   ipc.reset_handlers()
   install_handlers()
-  ipc.start(config.socket_path(M.config))
+  local sock = config.socket_path(M.config)
+  -- Bring the daemon up if nothing answers; ipc retries until it does.
+  daemon.ensure(M.config, sock)
+  ipc.start(sock)
 end
 
 ---Disconnect and clear the screen.
 function M.stop()
   started = false
   ipc.stop()
+  title.restore()
   clear_all()
   state.reset()
   refresh_notifier()
@@ -208,16 +217,16 @@ function M.reply()
   end, function() end)
 end
 
----A failed send is the one thing the user must be told about. It is told in
----the quietest way available: a hint-styled piece of virtual text on the
----cursor line, never vim.notify (docs/design/01-covert-model.md section 7).
-function M.send_failed()
+---Show a short hint-styled piece of virtual text on the cursor line, never
+---vim.notify (docs/design/01-covert-model.md section 7).
+---@param text string
+local function hint(text)
   if not guard.allow() then
     return
   end
   local bufnr = vim.api.nvim_get_current_buf()
   local lnum = vim.fn.line('.') - 1
-  local mark = ctx.virt_text(bufnr, lnum, { { '  unsaved changes', ctx.hl('hint') } }, { align = 'eol' })
+  local mark = ctx.virt_text(bufnr, lnum, { { '  ' .. text, ctx.hl('hint') } }, { align = 'eol' })
   if not mark then
     return
   end
@@ -229,6 +238,22 @@ function M.send_failed()
       pcall(vim.api.nvim_buf_del_extmark, bufnr, ctx_mod.namespace(), mark)
     end
   end, M.config.level.hint_timeout)
+end
+
+---A failed send is the one thing the user must be told about. It is told in
+---the quietest way available.
+function M.send_failed()
+  hint('unsaved changes')
+end
+
+---On request: how many messages are waiting, as a short hint on the cursor
+---line. Reads nothing and marks nothing read, so it is safe to use as a peek.
+function M.count()
+  ensure_setup()
+  local n = state.total_unread()
+  if n > 0 then
+    hint(n .. ' pending')
+  end
 end
 
 ---Silence for the given number of minutes (default guard.silence_minutes).
