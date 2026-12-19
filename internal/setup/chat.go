@@ -126,7 +126,7 @@ func runBridgeLogin(ctx context.Context, cli *mautrix.Client, roomID id.RoomID, 
 				if evt.Sender != botID || evt.Type != event.EventMessage {
 					continue
 				}
-				if content := evt.Content.AsMessage(); content != nil {
+				if content := messageContent(evt); content != nil {
 					printBotMessage(u, content.Body)
 					if o := loginOutcome(content.Body); o != loginPending {
 						outcome = o
@@ -217,6 +217,10 @@ func readLoginInput(u *ui, sc *bufio.Scanner) (line string, ok bool) {
 // printBotMessage shows what the bridge bot said, indented and dimmed so it
 // is easy to tell apart from the wizard's own lines.
 func printBotMessage(u *ui, body string) {
+	if u.json {
+		u.emit(map[string]any{"t": "bot", "msg": strings.TrimSpace(body)})
+		return
+	}
 	for _, l := range strings.Split(strings.TrimSpace(body), "\n") {
 		if strings.TrimSpace(l) == "" {
 			continue

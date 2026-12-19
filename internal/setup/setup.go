@@ -10,6 +10,7 @@ import (
 	"maunium.net/go/mautrix"
 	"maunium.net/go/mautrix/id"
 
+	"github.com/HsiuCheYu/quietdm.nvim/internal/browserlogin"
 	"github.com/HsiuCheYu/quietdm.nvim/internal/config"
 )
 
@@ -27,6 +28,12 @@ type Options struct {
 	TokenPath string
 	// Force overwrites an existing config.toml instead of leaving it alone.
 	Force bool
+
+	// JSON makes the wizard print one JSON event per line instead of
+	// human-readable text, and never prompt on the terminal.
+	JSON bool
+	// Paste forces the paste-a-cookie login even when a browser is found.
+	Paste bool
 
 	Stdout io.Writer
 	Stderr io.Writer
@@ -71,6 +78,9 @@ const homeserverURL = "http://localhost:8008"
 func Run(ctx context.Context, opts Options) error {
 	opts.setDefaults()
 	u := newUI(opts.Stdout)
+	if opts.JSON {
+		u = newJSONUI(opts.Stdout)
+	}
 
 	if err := preflight(ctx); err != nil {
 		return err
@@ -130,7 +140,7 @@ func Run(ctx context.Context, opts Options) error {
 	}); err != nil {
 		return err
 	}
-	if err := runBridgeLogin(ctx, cli, roomID, botID, u, opts.Stdin); err != nil {
+	if err := bridgeLogin(ctx, cli, roomID, botID, u, opts); err != nil {
 		return err
 	}
 
@@ -229,4 +239,22 @@ func printSummary(u *ui, opts Options, configPath string, aliasCount int) {
 	u.note("quietdmd -config %s -v", configPath)
 	u.note("或照 contrib/systemd/quietdmd.service 設成長期跑的服務。")
 	u.note("nvim 那邊記得自己在 setup{} 裡選一個 panic_key —— 這個沒辦法幫你決定。")
+}
+
+// bridgeLogin picks how to log the bridge into Instagram: a browser window
+// when one is available, a pasted cookie otherwise.
+func bridgeLogin(ctx context.Context, cli *mautrix.Client, roomID id.RoomID, botID id.UserID, u *ui, opts Options) error {
+	_, haveBrowser := browserlogin.Find()
+	switch {
+	case !opts.Paste && haveBrowser:
+		return loginWith(ctx, cli, roomID, botID, u, browserSource)
+	case opts.JSON:
+		return loginWith(ctx, cli, roomID, botID, u, stdinSource(opts.Stdin))
+	default:
+		if alreadyLoggedIn(ctx, cli, roomID, botID) {
+			u.skip("bridge 已經登入 Instagram")
+			return nil
+		}
+		return runBridgeLogin(ctx, cli, roomID, botID, u, opts.Stdin)
+	}
 }

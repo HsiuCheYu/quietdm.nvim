@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -21,6 +22,8 @@ func runSetup(args []string) error {
 	configPath := fs.String("config", config.DefaultConfigPath(), "path to write config.toml to")
 	tokenPath := fs.String("token-file", "", "path to write the daemon's access token to")
 	serverName := fs.String("server-name", "quietdm.local", "Synapse server name (the domain part of every MXID; arbitrary, since this homeserver never federates)")
+	asJSON := fs.Bool("json", false, "print one JSON event per line (for the nvim plugin) instead of text")
+	paste := fs.Bool("paste", false, "log into Instagram by pasting a cookie instead of opening a browser")
 	force := fs.Bool("force", false, "overwrite an existing config.toml instead of writing a .generated sidecar")
 	fs.Usage = func() {
 		fmt.Fprintln(os.Stderr, "usage: quietdmd setup [flags]")
@@ -43,6 +46,19 @@ func runSetup(args []string) error {
 		ConfigPath: *configPath,
 		TokenPath:  *tokenPath,
 		Force:      *force,
+		JSON:       *asJSON,
+		Paste:      *paste,
 	}
-	return setup.Run(ctx, opts)
+	err := setup.Run(ctx, opts)
+	if *asJSON {
+		res := map[string]any{"t": "result", "ok": err == nil, "config": *configPath}
+		if err != nil {
+			res["error"] = err.Error()
+		}
+		b, _ := json.Marshal(res)
+		fmt.Println(string(b))
+		// The result line carries the failure; do not print it a second time.
+		return nil
+	}
+	return err
 }
