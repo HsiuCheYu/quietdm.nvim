@@ -59,6 +59,11 @@ type Matrix struct {
 	SessionDB string `toml:"session_db"`
 	// PickleKeyFile overrides $XDG_STATE_HOME/quietdm/pickle.key.
 	PickleKeyFile string `toml:"pickle_key_file"`
+	// OwnUserIDs lists extra Matrix users that are really the user
+	// themselves. A bridge shows the user's own messages, the ones typed on
+	// their phone, as sent by their ghost account on the remote network;
+	// naming it here is what keeps those from being announced as news.
+	OwnUserIDs []string `toml:"own_user_ids"`
 }
 
 // Sanitize controls the text filter applied before broadcasting.
@@ -194,6 +199,9 @@ func mergeMatrix(base, file Matrix) Matrix {
 	}
 	if file.PickleKeyFile != "" {
 		out.PickleKeyFile = file.PickleKeyFile
+	}
+	if len(file.OwnUserIDs) > 0 {
+		out.OwnUserIDs = file.OwnUserIDs
 	}
 	return out
 }

@@ -179,7 +179,7 @@ room 狀態變更（未讀數改變時推送）。
 - daemon 對所有已完成 `hello` 的 client **廣播** `message` 與 `room` event
 - `ack`、`error`、`history`、`rooms`、`ready` 只送給發起的那個 client
 - 去重責任在前端：以 `event` ID 為鍵。同一個 nvim 收到重複 ID 的訊息時只呈現一次
-- 已讀狀態是全域的：任一 client 送 `mark_read`，所有 client 都會收到更新後的 `room` event
+- 已讀狀態是全域的，且只存在 daemon 本機：任一 client 送 `mark_read`，所有 client 都會收到更新後的 `room` event；不會對 homeserver 送出已讀回條，對方永遠看不到已讀
 
 ## 六、連線與重連
 

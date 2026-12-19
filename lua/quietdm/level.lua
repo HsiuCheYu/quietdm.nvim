@@ -17,6 +17,7 @@ M.current = 'L0'
 
 local cfg, ctx
 local glance_timer, idle_timer
+local glance_shown_at = 0
 local mark_read -- injected by init: fun(room, event)
 
 local function stop(timer)
@@ -92,6 +93,7 @@ function M.glance()
   state.mark_glanced(msg)
   mark_read(msg.room, msg.event)
   M.current = 'L1'
+  glance_shown_at = uv.now()
   start(glance_timer, cfg.level.glance_timeout, function()
     if M.current == 'L1' then
       M.clear()
@@ -101,8 +103,15 @@ end
 
 ---Hide L1 without touching the higher levels. Bound to cursor movement and
 ---insert mode, which is exactly how gitsigns' blame text behaves.
-function M.hide_glance()
+---@param reason string|nil 'moved' when the cursor moved. A glance that has
+---  not been up for cfg.level.glance_sticky ms yet ignores that, so constant
+---  mouse or cursor movement cannot wipe a message before it is read.
+function M.hide_glance(reason)
   if M.current ~= 'L1' then
+    return
+  end
+  local sticky = cfg and cfg.level.glance_sticky or 0
+  if reason == 'moved' and sticky > 0 and uv.now() - glance_shown_at < sticky then
     return
   end
   stop(glance_timer)
@@ -199,7 +208,7 @@ function M.attach(group)
   vim.api.nvim_create_autocmd({ 'CursorMoved', 'CursorMovedI' }, {
     group = group,
     callback = function()
-      M.hide_glance()
+      M.hide_glance('moved')
       M.touch()
     end,
     desc = 'quietdm: L1 disappears the moment the cursor moves',

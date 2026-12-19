@@ -103,7 +103,4 @@ func TestMockRejectsUnknownRoom(t *testing.T) {
 	if _, err := m.Send(context.Background(), "!nope", "hi"); err == nil {
 		t.Fatal("want an error for an unknown room")
 	}
-	if err := m.MarkRead(context.Background(), "!nope", ""); err == nil {
-		t.Fatal("want an error for an unknown room")
-	}
 }

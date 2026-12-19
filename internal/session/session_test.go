@@ -18,7 +18,6 @@ type fakeTransport struct {
 	events chan transport.Event
 	rooms  []transport.Room
 	sent   []string
-	marked []string
 }
 
 func (f *fakeTransport) Start(context.Context) (<-chan transport.Event, error) {
@@ -28,11 +27,6 @@ func (f *fakeTransport) Start(context.Context) (<-chan transport.Event, error) {
 func (f *fakeTransport) Send(_ context.Context, roomID, body string) (string, error) {
 	f.sent = append(f.sent, roomID+":"+body)
 	return "$sent", nil
-}
-
-func (f *fakeTransport) MarkRead(_ context.Context, roomID, eventID string) error {
-	f.marked = append(f.marked, roomID+":"+eventID)
-	return nil
 }
 
 func (f *fakeTransport) Rooms(context.Context) ([]transport.Room, error) { return f.rooms, nil }
@@ -160,7 +154,7 @@ func TestAliasFallsBackToLocalpart(t *testing.T) {
 	}
 }
 
-func TestMarkReadClearsUnreadAndReachesTheTransport(t *testing.T) {
+func TestMarkReadClearsUnreadLocally(t *testing.T) {
 	s, tr, rec, _ := newSession(t)
 	tr.events <- incoming("hi")
 	waitFor(t, func() bool { return rec.lastRoom().Unread == 1 })
@@ -170,9 +164,6 @@ func TestMarkReadClearsUnreadAndReachesTheTransport(t *testing.T) {
 	}
 	if rec.lastRoom().Unread != 0 {
 		t.Errorf("unread = %d, want 0", rec.lastRoom().Unread)
-	}
-	if len(tr.marked) != 1 {
-		t.Errorf("the read receipt never reached the transport")
 	}
 }
 

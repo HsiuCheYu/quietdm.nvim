@@ -137,14 +137,6 @@ func (m *Mock) Send(ctx context.Context, roomID, body string) (string, error) {
 	return id, nil
 }
 
-// MarkRead is a no-op: there is nobody on the other end of a mock room.
-func (m *Mock) MarkRead(_ context.Context, roomID, _ string) error {
-	if !m.knows(roomID) {
-		return fmt.Errorf("%w: %s", ErrUnknownRoom, roomID)
-	}
-	return nil
-}
-
 // Rooms lists the scripted conversations.
 func (m *Mock) Rooms(_ context.Context) ([]Room, error) {
 	m.mu.RLock()

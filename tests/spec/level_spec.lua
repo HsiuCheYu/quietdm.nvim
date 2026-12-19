@@ -40,6 +40,27 @@ local function marks(buf)
 end
 
 return {
+  ['glance_sticky keeps a fresh glance through cursor movement, but not through typing'] = function()
+    local buf = fresh()
+    quietdm.setup({ level = { glance_sticky = 300 } })
+    arrive('晚上要吃什麼')
+    level.glance()
+    T.eq(#marks(buf), 1)
+
+    level.hide_glance('moved')
+    T.eq(#marks(buf), 1, 'cursor movement right after it appeared does not wipe it')
+
+    level.hide_glance()
+    T.eq(#marks(buf), 0, 'insert mode (no reason given) always hides it')
+
+    arrive('七點好嗎')
+    level.glance()
+    T.eq(#marks(buf), 1)
+    vim.wait(350)
+    level.hide_glance('moved')
+    T.eq(#marks(buf), 0, 'after the sticky window, movement hides it again')
+  end,
+
   ['a message arriving draws nothing (I5)'] = function()
     local buf = fresh()
     arrive('晚上要吃什麼')

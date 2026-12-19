@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -52,6 +53,9 @@ type MatrixOptions struct {
 	// PickleKeyFile holds the key that encrypts the crypto store at rest. It is
 	// created on first use if it does not exist.
 	PickleKeyFile string
+	// OwnUserIDs are further users that are the account holder themselves,
+	// such as the bridge ghost of their own remote account.
+	OwnUserIDs []string
 	// Verbose lets mautrix-go's own logging through to stderr.
 	Verbose bool
 	Log     *slog.Logger
@@ -84,6 +88,56 @@ type Matrix struct {
 	mu        sync.Mutex
 	connected bool
 	rooms     []Room
+	names     map[id.RoomID]cachedNames
+}
+
+// cachedNames remembers a room's member display names for a while: looking
+// them up per message would be one request per message.
+type cachedNames struct {
+	at    time.Time
+	names map[id.UserID]string
+}
+
+const namesTTL = 10 * time.Minute
+
+// isOwn reports whether a user is the account holder: this account, or one of
+// the extra IDs the config names (the bridge ghost of their own remote
+// account).
+func (m *Matrix) isOwn(uid id.UserID) bool {
+	if uid == m.cli.UserID {
+		return true
+	}
+	for _, o := range m.opts.OwnUserIDs {
+		if o == string(uid) {
+			return true
+		}
+	}
+	return false
+}
+
+// memberNames returns the display names of a room's joined members.
+func (m *Matrix) memberNames(ctx context.Context, roomID id.RoomID, fresh bool) map[id.UserID]string {
+	m.mu.Lock()
+	c, ok := m.names[roomID]
+	m.mu.Unlock()
+	if ok && !fresh && time.Since(c.at) < namesTTL {
+		return c.names
+	}
+	members, err := m.cli.JoinedMembers(ctx, roomID)
+	if err != nil {
+		return c.names // possibly stale, possibly nil: both are fine
+	}
+	names := make(map[id.UserID]string, len(members.Joined))
+	for uid, mem := range members.Joined {
+		names[uid] = mem.DisplayName
+	}
+	m.mu.Lock()
+	if m.names == nil {
+		m.names = map[id.RoomID]cachedNames{}
+	}
+	m.names[roomID] = cachedNames{at: time.Now(), names: names}
+	m.mu.Unlock()
+	return names
 }
 
 // NewMatrix builds the transport. It performs no network access: the daemon
@@ -240,18 +294,6 @@ func (m *Matrix) Send(ctx context.Context, roomID, body string) (string, error) 
 	return string(resp.EventID), nil
 }
 
-// MarkRead advances the read receipt on the homeserver, so the conversation
-// looks the same from the other side as it would from a phone.
-func (m *Matrix) MarkRead(ctx context.Context, roomID, eventID string) error {
-	if eventID == "" {
-		return nil
-	}
-	if err := m.cli.MarkRead(ctx, id.RoomID(roomID), id.EventID(eventID)); err != nil {
-		return fmt.Errorf("matrix: mark read: %w", err)
-	}
-	return nil
-}
-
 // Rooms lists the joined conversations. An unreachable homeserver is not an
 // error here: the daemon starts anyway, and a room the user actually talks in
 // arrives with its first message. Failing instead would take the whole daemon
@@ -264,7 +306,7 @@ func (m *Matrix) Rooms(ctx context.Context) ([]Room, error) {
 	}
 	out := make([]Room, 0, len(resp.JoinedRooms))
 	for _, roomID := range resp.JoinedRooms {
-		out = append(out, Room{ID: string(roomID), Display: m.roomDisplay(ctx, roomID)})
+		out = append(out, m.describeRoom(ctx, roomID))
 	}
 	m.mu.Lock()
 	m.rooms = out
@@ -278,28 +320,33 @@ func (m *Matrix) cachedRooms() []Room {
 	return append([]Room(nil), m.rooms...)
 }
 
-// roomDisplay names a conversation. For the one-to-one rooms this tool is built
-// around, the room is the contact, so it is named after them as a raw user ID —
-// the session layer then applies the alias map and falls back to the localpart,
-// which already reads like a git author name.
+// describeRoom names a conversation. For the one-to-one rooms this tool is
+// built around, the room is the contact: the user themselves (and the ghost of
+// their own remote account, which a bridge also puts in the room) do not
+// count, so a room with exactly one other member is that member. The raw user
+// ID is kept for the alias map, and the network's display name for everyone
+// who has no alias.
 //
 // A group room is named after its m.room.name, and an unnamed one falls back to
 // its room ID. Groups do not fit in a single line of blame text anyway; see
 // docs/design/05-roadmap.md.
-func (m *Matrix) roomDisplay(ctx context.Context, roomID id.RoomID) string {
-	members, err := m.cli.JoinedMembers(ctx, roomID)
-	if err == nil && len(members.Joined) <= 2 {
-		for uid := range members.Joined {
-			if uid != m.cli.UserID {
-				return string(uid)
-			}
+func (m *Matrix) describeRoom(ctx context.Context, roomID id.RoomID) Room {
+	names := m.memberNames(ctx, roomID, true)
+	var others []id.UserID
+	for uid := range names {
+		if !m.isOwn(uid) && !strings.HasPrefix(uid.Localpart(), "instagrambot") {
+			others = append(others, uid)
 		}
+	}
+	if len(others) == 1 {
+		uid := others[0]
+		return Room{ID: string(roomID), Display: string(uid), UserID: string(uid), Name: names[uid]}
 	}
 	var name event.RoomNameEventContent
 	if err := m.cli.StateEvent(ctx, roomID, event.StateRoomName, "", &name); err == nil && name.Name != "" {
-		return name.Name
+		return Room{ID: string(roomID), Display: name.Name}
 	}
-	return string(roomID)
+	return Room{ID: string(roomID), Display: string(roomID)}
 }
 
 // Close stops the client and releases the session database.
@@ -318,6 +365,28 @@ func (m *Matrix) Close() error {
 	return err
 }
 
+// onMember joins every room the bridge invites this account to. A syncing
+// client only receives the timeline of rooms it has joined, so without this
+// the bridge would create a room per Instagram conversation and the daemon
+// would never hear about any of them. Only invites from this account's own
+// homeserver are accepted: it never federates, so those can only come from
+// the bridge and its puppets.
+func (m *Matrix) onMember(ctx context.Context, evt *event.Event) {
+	if evt.GetStateKey() != string(m.cli.UserID) {
+		return
+	}
+	content := evt.Content.AsMember()
+	if content == nil || content.Membership != event.MembershipInvite {
+		return
+	}
+	if evt.Sender.Homeserver() != m.cli.UserID.Homeserver() {
+		return
+	}
+	if _, err := m.cli.JoinRoomByID(ctx, evt.RoomID); err != nil && m.opts.Log != nil {
+		m.opts.Log.Warn("join invited room failed", "room", evt.RoomID, "err", err)
+	}
+}
+
 // onMessage turns a timeline event into the daemon's own message type.
 func (m *Matrix) onMessage(ctx context.Context, evt *event.Event) {
 	// The very first sync returns whatever the homeserver still holds. Those
@@ -331,15 +400,16 @@ func (m *Matrix) onMessage(ctx context.Context, evt *event.Event) {
 		return
 	}
 	m.sink.send(ctx, Event{Type: EventMessage, Message: model.Message{
-		Room:   string(evt.RoomID),
-		Event:  string(evt.ID),
-		Sender: string(evt.Sender),
-		Body:   content.Body,
+		Room:       string(evt.RoomID),
+		Event:      string(evt.ID),
+		Sender:     string(evt.Sender),
+		SenderName: m.memberNames(ctx, evt.RoomID, false)[evt.Sender],
+		Body:       content.Body,
 		// Matrix counts in milliseconds; the IPC protocol counts in Unix
 		// seconds (docs/design/03-ipc-protocol.md). Getting this wrong makes
 		// every message read "剛剛" forever.
 		TS:   evt.Timestamp / 1000,
-		Own:  evt.Sender == m.cli.UserID,
+		Own:  m.isOwn(evt.Sender),
 		Kind: kindOf(evt, content),
 	}})
 }
@@ -401,6 +471,7 @@ func newQuietSyncer(m *Matrix) *quietSyncer {
 	})
 	s.OnEventType(event.EventMessage, m.onMessage)
 	s.OnEventType(event.EventSticker, m.onMessage)
+	s.OnEventType(event.StateMember, m.onMember)
 	return s
 }
 

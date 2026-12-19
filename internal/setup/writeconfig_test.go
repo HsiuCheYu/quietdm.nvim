@@ -26,7 +26,7 @@ func TestRenderConfig_RoundTripsThroughConfigLoadAndValidate(t *testing.T) {
 
 	content, err := renderConfig("http://localhost:8008", id.UserID("@qd-abcd1234:quietdm.local"), tokenPath, map[string]string{
 		"@instagram_1234567:quietdm.local": "m.chen",
-	})
+	}, []string{"@instagram_42:quietdm.local"})
 	if err != nil {
 		t.Fatalf("renderConfig: %v", err)
 	}
@@ -61,6 +61,10 @@ func TestRenderConfig_RoundTripsThroughConfigLoadAndValidate(t *testing.T) {
 	}
 	if got := cfg.Aliases["@instagram_1234567:quietdm.local"]; got != "m.chen" {
 		t.Errorf("Aliases entry = %q, want m.chen", got)
+	}
+
+	if len(cfg.Matrix.OwnUserIDs) != 1 || cfg.Matrix.OwnUserIDs[0] != "@instagram_42:quietdm.local" {
+		t.Errorf("Matrix.OwnUserIDs = %v", cfg.Matrix.OwnUserIDs)
 	}
 
 	token, err := cfg.MatrixToken()

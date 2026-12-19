@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 	"maunium.net/go/mautrix/id"
@@ -18,7 +19,7 @@ import (
 func ensureBridgeConfig(ctx context.Context, dir, serverName string, adminMXID id.UserID, out, errOut io.Writer) error {
 	cfgPath := filepath.Join(dir, "data", "bridge", "config.yaml")
 	if _, err := os.Stat(cfgPath); os.IsNotExist(err) {
-		if err := dockerCompose(ctx, dir, out, errOut, "up", "bridge"); err != nil {
+		if err := dockerCompose(ctx, dir, out, errOut, "run", "--rm", "--no-deps", "bridge"); err != nil {
 			return fmt.Errorf("generate bridge config: %w", err)
 		}
 	} else if err != nil {
@@ -30,6 +31,18 @@ func ensureBridgeConfig(ctx context.Context, dir, serverName string, adminMXID i
 			return err
 		}
 		if err := SetPath(root, Str(serverName), "homeserver", "domain"); err != nil {
+			return err
+		}
+		// The default is postgres with an empty URI, which the bridge rejects.
+		if err := SetPath(root, Str("sqlite3-fk-wal"), "database", "type"); err != nil {
+			return err
+		}
+		if err := SetPath(root, Str("file:/data/mautrix-instagram.db?_txlock=immediate"), "database", "uri"); err != nil {
+			return err
+		}
+		// Synapse reaches the bridge by its compose service name; the default
+		// localhost address ends up in registration.yaml and cannot connect.
+		if err := SetPath(root, Str("http://bridge:29330"), "appservice", "address"); err != nil {
 			return err
 		}
 		if err := SetPath(root, Str("0.0.0.0"), "appservice", "hostname"); err != nil {
@@ -57,11 +70,23 @@ func ensureBridgeConfig(ctx context.Context, dir, serverName string, adminMXID i
 func ensureBridgeRegistration(ctx context.Context, dir, homeserverURL string, out, errOut io.Writer) error {
 	regPath := filepath.Join(dir, "data", "bridge", "registration.yaml")
 	if _, err := os.Stat(regPath); os.IsNotExist(err) {
-		if err := dockerCompose(ctx, dir, out, errOut, "up", "bridge"); err != nil {
+		if err := dockerCompose(ctx, dir, out, errOut, "run", "--rm", "--no-deps", "bridge"); err != nil {
 			return fmt.Errorf("generate bridge registration: %w", err)
 		}
 	} else if err != nil {
 		return fmt.Errorf("stat %s: %w", regPath, err)
+	}
+	hsPath := filepath.Join(dir, "data", "synapse", "homeserver.yaml")
+	if data, err := os.ReadFile(hsPath); err == nil && strings.Contains(string(data), "/appservices/registration.yaml") {
+		// Synapse already reads it; restarting would drop the running
+		// daemon's connection for nothing.
+		return nil
+	}
+	err := PatchYAMLFile(hsPath, func(root *yaml.Node) error {
+		return SetPath(root, StrList("/appservices/registration.yaml"), "app_service_config_files")
+	})
+	if err != nil {
+		return fmt.Errorf("patch %s: %w", hsPath, err)
 	}
 	if err := dockerCompose(ctx, dir, out, errOut, "restart", "synapse"); err != nil {
 		return err

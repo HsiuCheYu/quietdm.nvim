@@ -268,6 +268,9 @@ func TestMatrixDeliversTimelineMessages(t *testing.T) {
 		Event:  "$1",
 		Sender: testPeer,
 		Body:   "晚上要吃什麼",
+		// The name the network shows for the sender travels along; the
+		// session turns it into Display.
+		SenderName: "Mia Chen",
 		// Matrix counts milliseconds, the IPC protocol counts Unix seconds.
 		TS:   1757000000,
 		Kind: model.KindText,
@@ -323,7 +326,7 @@ func TestMatrixMarksOwnMessagesAndMediaKinds(t *testing.T) {
 	}
 }
 
-func TestMatrixSendAndMarkRead(t *testing.T) {
+func TestMatrixSendSendsNoReceipt(t *testing.T) {
 	hs := newFakeHomeserver(t)
 	m := newTestMatrix(t, hs, "")
 	ctx := context.Background()
@@ -335,13 +338,6 @@ func TestMatrixSendAndMarkRead(t *testing.T) {
 	if id != "$sent" {
 		t.Errorf("event id = %q", id)
 	}
-	if err := m.MarkRead(ctx, testRoom, "$1"); err != nil {
-		t.Fatal(err)
-	}
-	// An empty event ID is not a receipt for the whole room; it is nothing.
-	if err := m.MarkRead(ctx, testRoom, ""); err != nil {
-		t.Fatal(err)
-	}
 
 	hs.mu.Lock()
 	defer hs.mu.Unlock()
@@ -351,8 +347,8 @@ func TestMatrixSendAndMarkRead(t *testing.T) {
 	if hs.sent[0]["__room"] != testRoom {
 		t.Errorf("sent to room %v", hs.sent[0]["__room"])
 	}
-	if len(hs.receipts) != 1 || hs.receipts[0] != "m.read $1" {
-		t.Fatalf("receipts = %v", hs.receipts)
+	if len(hs.receipts) != 0 {
+		t.Fatalf("a receipt was sent: %v", hs.receipts)
 	}
 }
 

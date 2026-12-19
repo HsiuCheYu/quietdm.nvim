@@ -22,6 +22,11 @@ token_file = "{{.TokenFile}}"
 # turning this off means reading nothing at all.
 encrypt = true
 
+# Your own account on the remote network, as the bridge shows it. Messages
+# you type on your phone come from this ghost user; listing it here is what
+# keeps them from being announced to you as new messages.
+own_user_ids = [{{.OwnUserIDs}}]
+
 [aliases]
 # The frontend shows the localpart of the sender by default, which already
 # reads like a git author name. quietdm setup pre-filled whatever puppet
