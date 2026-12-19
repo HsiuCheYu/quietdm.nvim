@@ -318,6 +318,28 @@ func (m *Matrix) Close() error {
 	return err
 }
 
+// onMember joins every room the bridge invites this account to. A syncing
+// client only receives the timeline of rooms it has joined, so without this
+// the bridge would create a room per Instagram conversation and the daemon
+// would never hear about any of them. Only invites from this account's own
+// homeserver are accepted: it never federates, so those can only come from
+// the bridge and its puppets.
+func (m *Matrix) onMember(ctx context.Context, evt *event.Event) {
+	if evt.GetStateKey() != string(m.cli.UserID) {
+		return
+	}
+	content := evt.Content.AsMember()
+	if content == nil || content.Membership != event.MembershipInvite {
+		return
+	}
+	if evt.Sender.Homeserver() != m.cli.UserID.Homeserver() {
+		return
+	}
+	if _, err := m.cli.JoinRoomByID(ctx, evt.RoomID); err != nil && m.opts.Log != nil {
+		m.opts.Log.Warn("join invited room failed", "room", evt.RoomID, "err", err)
+	}
+}
+
 // onMessage turns a timeline event into the daemon's own message type.
 func (m *Matrix) onMessage(ctx context.Context, evt *event.Event) {
 	// The very first sync returns whatever the homeserver still holds. Those
@@ -401,6 +423,7 @@ func newQuietSyncer(m *Matrix) *quietSyncer {
 	})
 	s.OnEventType(event.EventMessage, m.onMessage)
 	s.OnEventType(event.EventSticker, m.onMessage)
+	s.OnEventType(event.StateMember, m.onMember)
 	return s
 }
 
