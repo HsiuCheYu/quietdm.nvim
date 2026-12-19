@@ -163,6 +163,7 @@ history_capacity = 500       # 每個對話保留幾則
 | `:QuietdmReply` | 開啟 composer |
 | `:QuietdmSilence [分鐘]` | 手動靜默（開會、螢幕分享前用） |
 | `:QuietdmPanic` | 清空並靜默 |
+| `:QuietdmCount` | 在游標行用提示樣式短暫顯示待讀數（不標已讀） |
 | `:QuietdmDebug` | 在 scratch buffer 顯示 IPC 記錄 |
 
 statusline 的暗號要自己插進去，外掛不會接管你的 statusline：

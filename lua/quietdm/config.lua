@@ -35,6 +35,10 @@ M.defaults = {
   composer = 'cmdline',
   notifier = 'statusline',
 
+  -- Also show the unread count in the terminal window title ("init.lua (2)"),
+  -- so it is visible when Neovim is not the focused window.
+  terminal_title = false,
+
   -- Presentation rules.
   display = {
     max_width = 60, -- display cells, not characters

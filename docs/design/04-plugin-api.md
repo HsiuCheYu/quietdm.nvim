@@ -37,6 +37,8 @@ require('quietdm').setup {
 
   -- panic 鍵預設不綁定，使用者必須自行選一個順手且不衝突的鍵
   panic_key = nil,
+  terminal_title = false, -- 未讀數也顯示在終端機視窗標題，如 "init.lua (2)"
+  daemon = { autostart = true, cmd = nil, args = {} }, -- :QuietdmStart 沒人應答時自動背景啟動 daemon
 }
 ```
 
@@ -219,6 +221,7 @@ sections = { lualine_x = { function() return require('quietdm').token() end } }
 | `:QuietdmReply` | 開啟 composer |
 | `:QuietdmSilence [分鐘]` | 手動進入靜默（開會、螢幕分享前用） |
 | `:QuietdmPanic` | 清空並靜默 |
+| `:QuietdmCount` | 在游標行用提示樣式短暫顯示待讀數（不標已讀） |
 | `:QuietdmDebug` | 在 scratch buffer 顯示 IPC 記錄 |
 
 指令名稱刻意寫得像一個開發工具而非聊天軟體。

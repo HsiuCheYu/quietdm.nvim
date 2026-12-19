@@ -44,3 +44,7 @@ end, { desc = 'quietdm: clear everything and go silent' })
 vim.api.nvim_create_user_command('QuietdmDebug', function()
   quietdm().debug()
 end, { desc = 'quietdm: show the IPC log in a scratch buffer' })
+
+vim.api.nvim_create_user_command('QuietdmCount', function()
+  quietdm().count()
+end, { desc = 'quietdm: show how many messages are waiting' })
