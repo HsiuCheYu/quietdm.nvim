@@ -186,7 +186,7 @@ Composer 是唯一需要接受輸入的地方，因此**只能使用 cmdline 或
 
 - 無聲音（不呼叫任何 bell / notify）
 - 無閃爍、無動畫、無 `vim.notify` 彈出
-- 唯一例外：首次 setup。使用者執行 `:QuietdmStart` 並在詢問中答應後，進度與完成／失敗用 `vim.notify` 回報（`lua/quietdm/setup.lua`，且只有這個檔案可以）。訊息本身與連線狀態變化絕不走這條路
+- 唯一例外：使用者親手觸發的事。首次 setup 的進度與完成／失敗，以及每次 `:QuietdmStart` 後「已連上／連不上」的那一則回報，用 `vim.notify`（`lua/quietdm/setup.lua`，只有這個檔案可以）。訊息本身與之後的斷線絕不走這條路
 - highlight 一律 `link` 到既有的 group（`Comment`、`NonText`、`Conceal`、`DiagnosticVirtualTextHint`），**不自訂顏色**。使用者的配色方案已經調校過，任何自訂顏色都會與周圍格格不入
 - 不使用粗體、底線、反白
 
