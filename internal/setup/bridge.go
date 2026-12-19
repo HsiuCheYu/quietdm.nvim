@@ -39,6 +39,11 @@ func ensureBridgeConfig(ctx context.Context, dir, serverName string, adminMXID i
 		if err := SetPath(root, Str("file:/data/mautrix-instagram.db?_txlock=immediate"), "database", "uri"); err != nil {
 			return err
 		}
+		// Synapse reaches the bridge by its compose service name; the default
+		// localhost address ends up in registration.yaml and cannot connect.
+		if err := SetPath(root, Str("http://bridge:29330"), "appservice", "address"); err != nil {
+			return err
+		}
 		if err := SetPath(root, Str("0.0.0.0"), "appservice", "hostname"); err != nil {
 			return err
 		}
