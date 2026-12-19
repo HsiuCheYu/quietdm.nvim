@@ -31,6 +31,11 @@ type Event struct {
 type Room struct {
 	ID      string
 	Display string
+	// UserID and Name identify the contact of a one-to-one room: the raw
+	// user ID (what [aliases] is keyed by) and the name the chat network
+	// shows for them. Both are empty for a group room.
+	UserID string
+	Name   string
 }
 
 // Transport delivers messages from a backing chat network and accepts outgoing

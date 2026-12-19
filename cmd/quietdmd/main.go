@@ -172,6 +172,7 @@ func newTransport(cfg config.Config, log *slog.Logger, verbose bool) (transport.
 			Encrypt:       cfg.Matrix.Encrypt,
 			SessionDB:     cfg.MatrixSessionDBPath(),
 			PickleKeyFile: cfg.PickleKeyPath(),
+			OwnUserIDs:    cfg.Matrix.OwnUserIDs,
 			Verbose:       verbose,
 			Log:           log,
 		})

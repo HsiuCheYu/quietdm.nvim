@@ -147,7 +147,8 @@ func Run(ctx context.Context, opts Options) error {
 
 	aliases := aliasSkeleton(ctx, cli, botID)
 
-	content, err := renderConfig(homeserverURL, adminMXID, opts.TokenPath, aliases)
+	own := ownGhostIDs(ctx, cli, roomID, botID, opts.ServerName)
+	content, err := renderConfig(homeserverURL, adminMXID, opts.TokenPath, aliases, own)
 	if err != nil {
 		return err
 	}

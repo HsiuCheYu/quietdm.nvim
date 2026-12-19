@@ -80,7 +80,11 @@ func (s *Session) Run(ctx context.Context) error {
 	}
 	s.mu.Lock()
 	for _, r := range rooms {
-		s.ensureRoomLocked(r.ID, s.alias(r.Display))
+		display := s.alias(r.Display)
+		if r.UserID != "" {
+			display = s.name(r.UserID, r.Name)
+		}
+		s.ensureRoomLocked(r.ID, display)
 	}
 	s.mu.Unlock()
 
@@ -115,7 +119,7 @@ func (s *Session) handle(ctx context.Context, ev transport.Event) {
 // ingest normalises a message, stores it, and broadcasts both the message and
 // the resulting room state.
 func (s *Session) ingest(ctx context.Context, msg model.Message) {
-	msg.Display = s.alias(msg.Sender)
+	msg.Display = s.name(msg.Sender, msg.SenderName)
 	if msg.Kind == "" {
 		msg.Kind = model.KindText
 	}
@@ -126,7 +130,12 @@ func (s *Session) ingest(ctx context.Context, msg model.Message) {
 	}
 
 	s.mu.Lock()
-	rs := s.ensureRoomLocked(msg.Room, msg.Display)
+	// The user's own messages say nothing about who the room is with.
+	roomName := msg.Display
+	if msg.Own {
+		roomName = ""
+	}
+	rs := s.ensureRoomLocked(msg.Room, roomName)
 	if msg.TS > rs.lastTS {
 		rs.lastTS = msg.TS
 	}
@@ -170,6 +179,18 @@ func (s *Session) alias(id string) string {
 	}
 	if name, ok := s.opts.Aliases[id]; ok && name != "" {
 		return name
+	}
+	return localpart(id)
+}
+
+// name picks what is shown for a person: the user's own alias wins, then the
+// name the chat network displays for them, then the localpart of their ID.
+func (s *Session) name(id, networkName string) string {
+	if n, ok := s.opts.Aliases[id]; ok && n != "" {
+		return n
+	}
+	if n := strings.TrimSpace(sanitize.Text(networkName, s.opts.Sanitize)); n != "" {
+		return n
 	}
 	return localpart(id)
 }

@@ -204,3 +204,21 @@ func messageContent(evt *event.Event) *event.MessageEventContent {
 	}
 	return evt.Content.AsMessage()
 }
+
+var loginIDRE = regexp.MustCompile("`(\\d+)`")
+
+// ownGhostIDs asks the bridge which remote accounts are logged in and returns
+// the Matrix user IDs of their ghosts. A bridge shows what the user types on
+// their phone as sent by that ghost, so the daemon has to know it is them.
+func ownGhostIDs(ctx context.Context, cli *mautrix.Client, roomID id.RoomID, botID id.UserID, serverName string) []string {
+	cancelPending(ctx, cli, roomID, botID)
+	reply, err := botReplies(ctx, cli, roomID, botID, "!ig list-logins", 6*time.Second)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, m := range loginIDRE.FindAllStringSubmatch(reply, -1) {
+		out = append(out, "@instagram_"+m[1]+":"+serverName)
+	}
+	return out
+}

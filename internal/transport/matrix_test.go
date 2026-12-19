@@ -268,6 +268,9 @@ func TestMatrixDeliversTimelineMessages(t *testing.T) {
 		Event:  "$1",
 		Sender: testPeer,
 		Body:   "晚上要吃什麼",
+		// The name the network shows for the sender travels along; the
+		// session turns it into Display.
+		SenderName: "Mia Chen",
 		// Matrix counts milliseconds, the IPC protocol counts Unix seconds.
 		TS:   1757000000,
 		Kind: model.KindText,

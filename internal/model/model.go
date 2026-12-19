@@ -27,6 +27,10 @@ type Message struct {
 	TS      int64  `json:"ts"`
 	Own     bool   `json:"own"`
 	Kind    string `json:"kind"`
+
+	// SenderName is the name the chat network shows for the sender. It only
+	// travels from the transport to the session, which turns it into Display.
+	SenderName string `json:"-"`
 }
 
 // Room is the state of one conversation as the frontend sees it.

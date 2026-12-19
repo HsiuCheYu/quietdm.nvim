@@ -20,12 +20,14 @@ type configData struct {
 	UserID     string
 	TokenFile  string
 	Aliases    map[string]string
+	// OwnUserIDs is already rendered as the inside of a TOML array.
+	OwnUserIDs string
 }
 
 // renderConfig fills in templates/config.toml.tmpl. It keeps the hand-written
 // comments examples/matrix.toml carries — a plain TOML encoder would drop
 // them all.
-func renderConfig(homeserver string, userID id.UserID, tokenFile string, aliases map[string]string) (string, error) {
+func renderConfig(homeserver string, userID id.UserID, tokenFile string, aliases map[string]string, ownUserIDs []string) (string, error) {
 	tmpl, err := template.New("config.toml").Parse(configTemplate)
 	if err != nil {
 		return "", fmt.Errorf("parse config template: %w", err)
@@ -39,6 +41,7 @@ func renderConfig(homeserver string, userID id.UserID, tokenFile string, aliases
 		UserID:     tomlEscape(string(userID)),
 		TokenFile:  tomlEscape(tokenFile),
 		Aliases:    escapedAliases,
+		OwnUserIDs: escapedList(ownUserIDs),
 	}
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, data); err != nil {
@@ -90,4 +93,13 @@ func writeConfigFile(path string, force bool, content string) (writtenPath strin
 		return "", fmt.Errorf("write %s: %w", path, err)
 	}
 	return path, nil
+}
+
+// escapedList renders a list as the inside of a TOML array: "a", "b".
+func escapedList(items []string) string {
+	quoted := make([]string, len(items))
+	for i, it := range items {
+		quoted[i] = `"` + tomlEscape(it) + `"`
+	}
+	return strings.Join(quoted, ", ")
 }
